@@ -1,0 +1,132 @@
+
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <title>Bot Test Report</title>
+        <style>
+            body { font-family: Arial, sans-serif; margin: 40px; background: #f5f5f5; }
+            .header { background: #2196F3; color: white; padding: 20px; border-radius: 8px; }
+            .summary { background: white; padding: 20px; margin: 20px 0; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+            .test-result { background: white; padding: 15px; margin: 10px 0; border-radius: 8px; border-left: 4px solid; }
+            .passed { border-left-color: #4CAF50; }
+            .failed { border-left-color: #f44336; }
+            .suggestion { background: #fff3cd; padding: 10px; margin: 10px 0; border-radius: 4px; border-left: 3px solid #ffc107; }
+            .metric { display: inline-block; margin: 10px 20px 10px 0; }
+            .metric-value { font-size: 2em; font-weight: bold; }
+            .metric-label { color: #666; font-size: 0.9em; }
+        </style>
+    </head>
+    <body>
+        <div class="header">
+            <h1>🧪 Bot Testing Report</h1>
+            <p>Generated: 2025-11-11 23:34:40</p>
+        </div>
+        
+        <div class="summary">
+            <h2>📊 Summary</h2>
+            <div class="metric">
+                <div class="metric-value">17</div>
+                <div class="metric-label">Total Tests</div>
+            </div>
+            <div class="metric">
+                <div class="metric-value" style="color: #4CAF50">14</div>
+                <div class="metric-label">Passed</div>
+            </div>
+            <div class="metric">
+                <div class="metric-value" style="color: #f44336">3</div>
+                <div class="metric-label">Failed</div>
+            </div>
+            <div class="metric">
+                <div class="metric-value">82%</div>
+                <div class="metric-label">Success Rate</div>
+            </div>
+        </div>
+    
+        <div class="test-result passed">
+            <h3>✅ new.py - File Existence</h3>
+            <p><strong>Status:</strong> ✅ PASSED</p>
+            <p><strong>Execution Time:</strong> 0.000s</p>
+        </div>
+        <div class="test-result passed">
+            <h3>✅ new.py - Import Test</h3>
+            <p><strong>Status:</strong> ✅ PASSED</p>
+            <p><strong>Execution Time:</strong> 127.167s</p>
+        </div>
+        <div class="test-result failed">
+            <h3>❌ new.py - Required Functions</h3>
+            <p><strong>Status:</strong> ❌ FAILED: Missing required functions: fetch_company_data, geocode_address, detect_uk_city</p>
+            <p><strong>Execution Time:</strong> 0.000s</p>
+        </div>
+        <div class="test-result passed">
+            <h3>✅ error handling bot.py - File Existence</h3>
+            <p><strong>Status:</strong> ✅ PASSED</p>
+            <p><strong>Execution Time:</strong> 0.000s</p>
+        </div>
+        <div class="test-result passed">
+            <h3>✅ Spell Check: 'managment' → 'management'</h3>
+            <p><strong>Status:</strong> ✅ PASSED</p>
+            <p><strong>Execution Time:</strong> 0.008s</p>
+        </div>
+        <div class="test-result passed">
+            <h3>✅ Spell Check: 'finacial' → 'financial'</h3>
+            <p><strong>Status:</strong> ✅ PASSED</p>
+            <p><strong>Execution Time:</strong> 0.001s</p>
+        </div>
+        <div class="test-result passed">
+            <h3>✅ Spell Check: 'bussiness' → 'business'</h3>
+            <p><strong>Status:</strong> ✅ PASSED</p>
+            <p><strong>Execution Time:</strong> 0.001s</p>
+        </div>
+        <div class="test-result passed">
+            <h3>✅ Spell Check: 'accomodation' → 'accommodation'</h3>
+            <p><strong>Status:</strong> ✅ PASSED</p>
+            <p><strong>Execution Time:</strong> 0.001s</p>
+        </div>
+        <div class="test-result failed">
+            <h3>❌ Address Format: '69 WHITEHEAD CLOSE'</h3>
+            <p><strong>Status:</strong> ❌ FAILED: Expected '69 whitehead close', got '69 Whitehead close'</p>
+            <p><strong>Execution Time:</strong> 0.000s</p>
+        <h4>💡 Suggestions:</h4><div class="suggestion">🔧 The function output doesn't match expected result</div><div class="suggestion">🔧 Review the function logic for this specific case</div><div class="suggestion">🔧 Check if input data is being processed correctly</div><div class="suggestion">🔧 Add input validation before processing</div><div class="suggestion">🔧 Handle edge cases (empty strings, None, special characters)</div><div class="suggestion">🔧 Add unit tests for boundary conditions</div><div class="suggestion">🔧 Expand the spelling dictionary</div><div class="suggestion">🔧 Add more test cases for edge cases</div><div class="suggestion">🔧 Consider using a library like pyspellchecker</div></div>
+        <div class="test-result failed">
+            <h3>❌ Address Format: '8 NORTHGATE PLACE'</h3>
+            <p><strong>Status:</strong> ❌ FAILED: Expected '8 northgate place', got '8 Northgate place'</p>
+            <p><strong>Execution Time:</strong> 0.000s</p>
+        <h4>💡 Suggestions:</h4><div class="suggestion">🔧 The function output doesn't match expected result</div><div class="suggestion">🔧 Review the function logic for this specific case</div><div class="suggestion">🔧 Check if input data is being processed correctly</div><div class="suggestion">🔧 Add input validation before processing</div><div class="suggestion">🔧 Handle edge cases (empty strings, None, special characters)</div><div class="suggestion">🔧 Add unit tests for boundary conditions</div><div class="suggestion">🔧 Expand the spelling dictionary</div><div class="suggestion">🔧 Add more test cases for edge cases</div><div class="suggestion">🔧 Consider using a library like pyspellchecker</div></div>
+        <div class="test-result passed">
+            <h3>✅ Address Format: 'LONDON ROAD'</h3>
+            <p><strong>Status:</strong> ✅ PASSED</p>
+            <p><strong>Execution Time:</strong> 0.000s</p>
+        </div>
+        <div class="test-result passed">
+            <h3>✅ City Format: 'LONDON'</h3>
+            <p><strong>Status:</strong> ✅ PASSED</p>
+            <p><strong>Execution Time:</strong> 0.000s</p>
+        </div>
+        <div class="test-result passed">
+            <h3>✅ City Format: 'nottingham'</h3>
+            <p><strong>Status:</strong> ✅ PASSED</p>
+            <p><strong>Execution Time:</strong> 0.000s</p>
+        </div>
+        <div class="test-result passed">
+            <h3>✅ City Format: 'NEW YORK'</h3>
+            <p><strong>Status:</strong> ✅ PASSED</p>
+            <p><strong>Execution Time:</strong> 0.000s</p>
+        </div>
+        <div class="test-result passed">
+            <h3>✅ bot/ - Directory Existence</h3>
+            <p><strong>Status:</strong> ✅ PASSED</p>
+            <p><strong>Execution Time:</strong> 0.001s</p>
+        </div>
+        <div class="test-result passed">
+            <h3>✅ bot/main.py - File Existence</h3>
+            <p><strong>Status:</strong> ✅ PASSED</p>
+            <p><strong>Execution Time:</strong> 0.001s</p>
+        </div>
+        <div class="test-result passed">
+            <h3>✅ bot/main.py - Content Analysis</h3>
+            <p><strong>Status:</strong> ✅ PASSED</p>
+            <p><strong>Execution Time:</strong> 0.003s</p>
+        </div>
+    </body>
+    </html>
+    

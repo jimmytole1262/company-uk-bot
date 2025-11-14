@@ -1,0 +1,2 @@
+ENDOLE_APP_ID = "22940"
+ENDOLE_APP_KEY = "KnN3IkfuRnzlpfuHz6TiSdHQbq1c71xY"
