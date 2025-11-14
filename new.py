@@ -2,6 +2,7 @@ import os
 import re
 import time
 import pickle
+import socket
 import pandas as pd
 import requests
 from fuzzywuzzy import fuzz
@@ -29,6 +30,80 @@ AUTOSAVE_INTERVAL = 20
 SEMANTIC_THRESHOLD = 0.52
 LOCATIONIQ_RATE_LIMIT = 1.1  # seconds between requests (free tier: 2 req/sec)
 
+# ==========================================================
+
+# ==========================================================
+# NETWORK MONITORING - PAUSE/RESUME FUNCTIONALITY
+# ==========================================================
+
+def check_internet(timeout=5):
+    """Check if internet is available"""
+    try:
+        socket.create_connection(("8.8.8.8", 53), timeout=timeout)
+        return True
+    except OSError:
+        return False
+
+def wait_for_internet():
+    """PAUSE until internet comes back"""
+    if check_internet():
+        return True
+    
+    print("\n" + "=" * 70)
+    print("⏸️  INTERNET CONNECTION LOST - BOT PAUSED")
+    print("⏸️  Waiting for connection to resume...")
+    print("⏸️  The bot will continue automatically when internet returns")
+    print("=" * 70)
+    
+    start_time = time.time()
+    check_count = 0
+    
+    while True:
+        check_count += 1
+        elapsed = int(time.time() - start_time)
+        
+        # Check internet every 10 seconds
+        time.sleep(10)
+        
+        if check_internet():
+            print("=" * 70)
+            print(f"✅ INTERNET RESTORED after {elapsed} seconds!")
+            print("✅ Bot resuming work...")
+            print("=" * 70 + "\n")
+            return True
+        
+        # Show waiting status every 30 seconds
+        if check_count % 3 == 0:
+            minutes = elapsed // 60
+            seconds = elapsed % 60
+            if minutes > 0:
+                print(f"⏳ Still waiting... ({minutes}m {seconds}s elapsed)")
+            else:
+                print(f"⏳ Still waiting... ({seconds}s elapsed)")
+
+def is_network_error(error):
+    """Check if error is network-related"""
+    error_str = str(error).lower()
+    network_keywords = [
+        'connection',
+        'timeout',
+        'timed out',
+        'max retries',
+        'connection refused',
+        'connection reset',
+        'network unreachable',
+        'failed to resolve',
+        'getaddrinfo failed',
+        'dns',
+        'httpsconnectionpool',
+        'connectionpool',
+        'read timed out',
+        'connect timeout'
+    ]
+    return any(keyword in error_str for keyword in network_keywords)
+
+# ==========================================================
+# END NETWORK MONITORING
 # ==========================================================
 
 def clean_text(text: str) -> str:
@@ -148,44 +223,69 @@ def geocode_with_locationiq(query: str, country_code: str = "gb") -> Optional[Tu
     """
     global last_geocode_time
     
-    try:
-        # Rate limiting
-        elapsed = time.time() - last_geocode_time
-        if elapsed < LOCATIONIQ_RATE_LIMIT:
-            time.sleep(LOCATIONIQ_RATE_LIMIT - elapsed)
-        
-        params = {
-            "key": LOCATIONIQ_API_KEY,
-            "q": query,
-            "format": "json",
-            "countrycodes": country_code,
-            "limit": 1,
-            "addressdetails": 1
-        }
-        
-        r = requests.get(
-            "https://us1.locationiq.com/v1/search",
-            params=params,
-            timeout=15
-        )
-        last_geocode_time = time.time()
-        
-        if r.status_code == 200:
-            data = r.json()
-            if data:
-                lat = float(data[0]["lat"])
-                lon = float(data[0]["lon"])
-                address_details = data[0].get("address", {}) or {}
-                return (lat, lon, address_details)
-        elif r.status_code == 429:
-            print("⚠️ Rate limit hit, waiting 2 seconds... (geocode_with_locationiq)")
-            time.sleep(2)
-            return None
-        else:
-            print(f"⚠️ LocationIQ error {r.status_code}: {r.text[:200]}")
+    max_retries = 3
+    for attempt in range(max_retries):
+        try:
+            # Check internet before geocoding
+            if not check_internet():
+                print(f"⚠️ No internet before geocoding")
+                wait_for_internet()
             
-    except Exception as e:
-        print(f"⚠️ Geocoding error: {e}")
+            # Rate limiting
+            elapsed = time.time() - last_geocode_time
+            if elapsed < LOCATIONIQ_RATE_LIMIT:
+                time.sleep(LOCATIONIQ_RATE_LIMIT - elapsed)
+            
+            params = {
+                "key": LOCATIONIQ_API_KEY,
+                "q": query,
+                "format": "json",
+                "countrycodes": country_code,
+                "limit": 1,
+                "addressdetails": 1
+            }
+            
+            r = requests.get(
+                "https://us1.locationiq.com/v1/search",
+                params=params,
+                timeout=15
+            )
+            last_geocode_time = time.time()
+            
+            if r.status_code == 200:
+                data = r.json()
+                if data:
+                    lat = float(data[0]["lat"])
+                    lon = float(data[0]["lon"])
+                    address_details = data[0].get("address", {}) or {}
+                    return (lat, lon, address_details)
+            elif r.status_code == 429:
+                print("⚠️ Rate limit hit, waiting 2 seconds... (geocode_with_locationiq)")
+                time.sleep(2)
+                if attempt < max_retries - 1:
+                    continue
+                return None
+            else:
+                print(f"⚠️ LocationIQ error {r.status_code}: {r.text[:200]}")
+                
+        except Exception as e:
+            # Check if it's a network error
+            if is_network_error(e):
+                print(f"⚠️ Network error during geocoding: {str(e)[:100]}")
+                
+                if not check_internet():
+                    print(f"⏸️ No internet connection detected")
+                    wait_for_internet()
+                    
+                    if attempt < max_retries - 1:
+                        print(f"🔄 Retrying geocoding (attempt {attempt + 2}/{max_retries})")
+                        continue
+            else:
+                print(f"⚠️ Geocoding error: {e}")
+            
+            if attempt < max_retries - 1:
+                time.sleep(2)
+                continue
     
     return None
 
@@ -611,6 +711,11 @@ for i, row in tqdm(df.iterrows(), total=len(df), desc="Processing companies", nc
     company_name = str(row.get("Business Name", "")).strip()
     if not company_name:
         continue
+    
+    # Check internet before processing each company
+    if not check_internet():
+        print(f"\n⚠️ No internet before processing company {i+1}/{len(df)}")
+        wait_for_internet()
 
     print(f"\n{'='*80}")
     print(f"🔍 [{i+1}/{len(df)}] Searching for: {company_name}")
@@ -688,9 +793,18 @@ for i, row in tqdm(df.iterrows(), total=len(df), desc="Processing companies", nc
             print(f"\n💾 Autosaved at {processed}: {tmp}\n")
 
     except Exception as e:
-        print(f"⚠️ Error for {company_name}: {e}")
-        import traceback
-        traceback.print_exc()
+        # Check if it's a network error
+        if is_network_error(e):
+            print(f"⚠️ Network error for {company_name}: {str(e)[:100]}")
+            
+            if not check_internet():
+                print(f"⏸️ No internet connection detected")
+                wait_for_internet()
+                print(f"🔄 Retrying {company_name} after internet restored")
+        else:
+            print(f"⚠️ Error for {company_name}: {e}")
+            import traceback
+            traceback.print_exc()
 
     time.sleep(0.4)
 

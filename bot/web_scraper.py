@@ -7,6 +7,8 @@ from playwright.async_api import async_playwright, TimeoutError as PlaywrightTim
 import re
 import asyncio
 import random
+import socket
+import time
 from urllib.parse import urlparse
 from config import (
     DELAY_BETWEEN_REQUESTS, JITTER, REQUEST_TIMEOUT, 
@@ -19,6 +21,74 @@ class WebScraper:
         self.playwright = None
         self.browser = None
         self.current_proxy_index = 0
+    
+    # ============================================================================
+    # NETWORK MONITORING - PAUSE/RESUME FUNCTIONALITY
+    # ============================================================================
+    
+    def check_internet(self, timeout=5):
+        """Check if internet is available"""
+        try:
+            socket.create_connection(("8.8.8.8", 53), timeout=timeout)
+            return True
+        except OSError:
+            return False
+    
+    async def wait_for_internet(self):
+        """PAUSE until internet comes back (ASYNC version)"""
+        if self.check_internet():
+            return True
+        
+        print("=" * 70)
+        print("⏸️  INTERNET CONNECTION LOST - SCRAPER PAUSED")
+        print("⏸️  Waiting for connection to resume...")
+        print("=" * 70)
+        
+        start_time = time.time()
+        check_count = 0
+        
+        while True:
+            check_count += 1
+            elapsed = int(time.time() - start_time)
+            
+            await asyncio.sleep(10)
+            
+            if self.check_internet():
+                print("=" * 70)
+                print(f"✅ INTERNET RESTORED after {elapsed} seconds!")
+                print("✅ Scraper resuming...")
+                print("=" * 70)
+                return True
+            
+            if check_count % 3 == 0:
+                minutes = elapsed // 60
+                seconds = elapsed % 60
+                if minutes > 0:
+                    print(f"⏳ Still waiting... ({minutes}m {seconds}s elapsed)")
+                else:
+                    print(f"⏳ Still waiting... ({seconds}s elapsed)")
+    
+    def is_network_error(self, error):
+        """Check if error is network-related"""
+        error_str = str(error).lower()
+        network_keywords = [
+            'connection',
+            'timeout',
+            'timed out',
+            'max retries',
+            'connection refused',
+            'connection reset',
+            'network unreachable',
+            'failed to resolve',
+            'getaddrinfo failed',
+            'dns',
+            'net::err'
+        ]
+        return any(keyword in error_str for keyword in network_keywords)
+    
+    # ============================================================================
+    # END NETWORK MONITORING
+    # ============================================================================
     
     async def initialize(self):
         """Initialize Playwright browser (async)"""
@@ -161,45 +231,74 @@ class WebScraper:
         if not website_url:
             return result
         
+        # Check internet before scraping
+        if not self.check_internet():
+            print(f"⚠️ No internet before scraping {website_url}")
+            await self.wait_for_internet()
+        
         context = await self._get_context()
         page = await context.new_page()
         
-        try:
-            await page.goto(website_url, timeout=REQUEST_TIMEOUT, wait_until='domcontentloaded')
-            await asyncio.sleep(2)
+        max_retries = 3
+        for attempt in range(max_retries):
+            try:
+                await page.goto(website_url, timeout=REQUEST_TIMEOUT, wait_until='domcontentloaded')
+                await asyncio.sleep(2)
+                
+                # Get page content
+                content = await page.content()
+                
+                # Extract emails - ✅ FIXED: Pass page object for visible text extraction
+                emails = await self._extract_emails(content, page)
+                result['emails'] = emails
+                
+                # Extract phones - ✅ FIXED: Pass page object for visible text extraction
+                phones = await self._extract_phones(content, page)
+                result['phones'] = phones
+                
+                # Extract social media - ✅ FIXED: Pass company_name for validation
+                social = await self._extract_social_media(page, company_name)
+                result.update(social)
+                
+                # If no contact info found, try /contact page
+                if not result['emails'] and not result['phones']:
+                    contact_result = await self._try_contact_page(page, website_url)
+                    if contact_result:
+                        if contact_result.get('emails'):
+                            result['emails'].extend(contact_result['emails'])
+                        if contact_result.get('phones'):
+                            result['phones'].extend(contact_result['phones'])
+                
+                break  # Success, exit retry loop
             
-            # Get page content
-            content = await page.content()
+            except PlaywrightTimeout as e:
+                if self.is_network_error(str(e)):
+                    print(f"⚠️ Network timeout while scraping: {str(e)[:100]}")
+                    
+                    if not self.check_internet():
+                        print(f"⏸️ No internet connection detected")
+                        await self.wait_for_internet()
+                        
+                        if attempt < max_retries - 1:
+                            print(f"🔄 Retrying scrape (attempt {attempt + 2}/{max_retries})")
+                            continue
+                break
             
-            # Extract emails - ✅ FIXED: Pass page object for visible text extraction
-            emails = await self._extract_emails(content, page)
-            result['emails'] = emails
-            
-            # Extract phones - ✅ FIXED: Pass page object for visible text extraction
-            phones = await self._extract_phones(content, page)
-            result['phones'] = phones
-            
-            # Extract social media - ✅ FIXED: Pass company_name for validation
-            social = await self._extract_social_media(page, company_name)
-            result.update(social)
-            
-            # If no contact info found, try /contact page
-            if not result['emails'] and not result['phones']:
-                contact_result = await self._try_contact_page(page, website_url)
-                if contact_result:
-                    if contact_result.get('emails'):
-                        result['emails'].extend(contact_result['emails'])
-                    if contact_result.get('phones'):
-                        result['phones'].extend(contact_result['phones'])
+            except Exception as e:
+                if self.is_network_error(str(e)):
+                    print(f"⚠️ Network error while scraping: {str(e)[:100]}")
+                    
+                    if not self.check_internet():
+                        print(f"⏸️ No internet connection detected")
+                        await self.wait_for_internet()
+                        
+                        if attempt < max_retries - 1:
+                            print(f"🔄 Retrying scrape (attempt {attempt + 2}/{max_retries})")
+                            continue
+                break
         
-        except PlaywrightTimeout:
-            pass
-        except Exception as e:
-            pass
-        
-        finally:
-            await context.close()
-            await asyncio.sleep(DELAY_BETWEEN_REQUESTS + random.uniform(-JITTER, JITTER))
+        await context.close()
+        await asyncio.sleep(DELAY_BETWEEN_REQUESTS + random.uniform(-JITTER, JITTER))
         
         return result
     
